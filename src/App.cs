@@ -21,7 +21,17 @@ namespace Weeknote {
     public static class UI {
         public static Brush Ink=B("#253833"), Muted=B("#75827B"), Accent=B("#2C7665"), Paper=B("#F6F7F3"), Line=B("#E3E8E1");
         public static Brush B(string color) { return (Brush)new BrushConverter().ConvertFromString(color); }
-        public static string Color(string c) { return c=="工作"?"#CFE7DF":c=="睡觉"?"#DADFF0":c=="娱乐"?"#F6E4B9":"#E6DECf"; }
+        public static string Color(string c) {
+            switch(c) {
+                case "工作": return "#CFE7DF";
+                case "睡觉": return "#DADFF0";
+                case "娱乐": return "#F6E4B9";
+                case "生活": return "#E6DECF";
+                case "科研": return "#CEE3EF";
+                case "学习/上课": return "#E4D9F0";
+                default: return "#E3E6E3";
+            }
+        }
         public static TextBlock Text(string s,double size,Brush color) { return new TextBlock { Text=s,FontSize=size,Foreground=color,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap }; }
         public static Button Button(string text,Action action,bool primary=false) {
             var b=new Button { Content=text,Padding=new Thickness(10,6,10,6),Margin=new Thickness(3),MinHeight=30,Background=primary?Accent:Brushes.White,Foreground=primary?Brushes.White:Ink,Cursor=Cursors.Hand };
@@ -147,12 +157,14 @@ namespace Weeknote {
         void ScrollToHour(int hour) { if(timelineScroll!=null) timelineScroll.ScrollToVerticalOffset(hour*60*22.0/step); }
         UIElement BuildSummary(DateTime from,DateTime to) {
             var totals=store.Totals(from,to); var grid=new Grid();
-            for(int i=0;i<5;i++) grid.ColumnDefinitions.Add(new ColumnDefinition());
-            for(int i=0;i<5;i++) {
-                string category=i<4?Store.Categories[i]:"合计";
-                double minutes=i<4?totals[category]:totals.Values.Sum();
+            int count=Store.Categories.Length, columns=4, rows=(count+1+columns-1)/columns;
+            for(int i=0;i<columns;i++) grid.ColumnDefinitions.Add(new ColumnDefinition());
+            for(int i=0;i<rows;i++) grid.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
+            for(int i=0;i<=count;i++) {
+                string category=i<count?Store.Categories[i]:"合计";
+                double minutes=i<count?totals[category]:totals.Values.Sum();
                 var sp=new StackPanel(); sp.Children.Add(UI.Text(category,10,UI.Muted)); var value=UI.Text(Dates.Hours(minutes),17,UI.Ink); value.Margin=new Thickness(0,3,0,0); sp.Children.Add(value);
-                var card=UI.Card(sp,i<4?UI.B(UI.Color(category)):UI.B("#DDE9E0")); card.Margin=new Thickness(0,0,i==4?0:5,0); Grid.SetColumn(card,i); grid.Children.Add(card);
+                var card=UI.Card(sp,i<count?UI.B(UI.Color(category)):UI.B("#DDE9E0")); card.Margin=new Thickness(0,0,i%columns==columns-1?0:5,i/columns==rows-1?0:5); Grid.SetColumn(card,i%columns); Grid.SetRow(card,i/columns); grid.Children.Add(card);
             } return grid;
         }
 
@@ -404,7 +416,7 @@ namespace Weeknote {
             page.Measure(new Size(1130,Double.PositiveInfinity)); page.Arrange(new Rect(new Point(0,0),page.DesiredSize)); page.UpdateLayout();
             var image=new RenderTargetBitmap(1130,(int)Math.Ceiling(page.ActualHeight),96,96,PixelFormats.Pbgra32); image.Render(page); var enc=new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(image)); using(var stream=File.Create(path)) enc.Save(stream);
         }
-        void Help() { UI.Message(this,"拾周 1.0\n\n• 拖动标题栏移动窗口，双击标题栏放大。边框和四角均可缩放。\n• 日/周视图：在空白时间轴上拖动，记录一段时间；点击色块编辑。\n• 工作、睡觉、娱乐、生活自动按当前日/周/月/年统计；重叠时段不允许保存。\n• ＋DDL：支持全天、具体时间、详情、完成状态。点击日视图右侧插针或日历查看。\n• — 或 × 收起成悬浮条，单击悬浮条展开，拖动小把手移动。\n• "+(hotkey?"Ctrl+Alt+W 可展开/收起。":"Ctrl+Alt+W 被其他程序占用，请使用悬浮条或托盘打开。")+"\n• 托盘右键或 ··· 菜单可彻底退出。\n• 程序运行时，具体时间 DDL 提前 30 分钟尝试托盘提醒；全天事项在当天 9 点后提醒。系统通知设置可能影响显示；关机、退出或休眠期间不提醒。\n• ··· 菜单可导出本周图片、备份/导入数据。\n\n数据位置："+store.FilePath); }
+        void Help() { UI.Message(this,"拾周 1.1\n\n• 拖动标题栏移动窗口，双击标题栏放大。边框和四角均可缩放。\n• 日/周视图：在空白时间轴上拖动，记录一段时间；点击色块编辑。\n• "+String.Join("、",Store.Categories)+"自动按当前日/周/月/年统计；重叠时段不允许保存。\n• ＋DDL：支持全天、具体时间、详情、完成状态。点击日视图右侧插针或日历查看。\n• — 或 × 收起成悬浮条，单击悬浮条展开，拖动小把手移动。\n• "+(hotkey?"Ctrl+Alt+W 可展开/收起。":"Ctrl+Alt+W 被其他程序占用，请使用悬浮条或托盘打开。")+"\n• 托盘右键或 ··· 菜单可彻底退出。\n• 程序运行时，具体时间 DDL 提前 30 分钟尝试托盘提醒；全天事项在当天 9 点后提醒。系统通知设置可能影响显示；关机、退出或休眠期间不提醒。\n• ··· 菜单可导出本周图片、备份/导入数据。\n\n数据位置："+store.FilePath); }
     }
 
     public class FloatingWindow : Window {
@@ -450,9 +462,9 @@ namespace Weeknote {
                 for(int day=0;day<7;day++) {
                     DateTime date=monday.AddDays(day); bool weekend=day>=5;
                     Add(s,date,0,7.5,"睡觉","好好睡一觉"); Add(s,date,7.5,8.5,"生活","早餐 / 整理");
-                    Add(s,date,8.5,12,weekend?"娱乐":"工作",weekend?"出门走走":"阅读文献 / 整理思路");
-                    Add(s,date,12,13.5,"生活","午饭 / 午休"); Add(s,date,13.5,17.5,weekend?"生活":"工作",weekend?"陪家人 / 去买花":"实验 / 写作");
-                    Add(s,date,17.5,19,"生活","晚饭 / 散步"); Add(s,date,19,21,"娱乐","电影 / 自由时间"); Add(s,date,21,22.5,"生活","洗漱 / 周记"); Add(s,date,22.5,24,"睡觉","休息");
+                    Add(s,date,8.5,12,weekend?"娱乐":day==2?"学习/上课":"科研",weekend?"出门走走":day==2?"上课 / 整理笔记":"阅读文献 / 整理思路");
+                    Add(s,date,12,13.5,"生活","午饭 / 午休"); Add(s,date,13.5,17.5,weekend?"生活":day==0?"工作":"科研",weekend?"陪家人 / 去买花":day==0?"整理材料 / 日常事务":"实验 / 写作");
+                    Add(s,date,17.5,19,"生活","晚饭 / 散步"); Add(s,date,19,21,"娱乐","电影 / 自由时间"); Add(s,date,21,21.5,"其他","机动时间"); Add(s,date,21.5,22.5,"生活","洗漱 / 周记"); Add(s,date,22.5,24,"睡觉","休息");
                 }
                 s.Deadlines.Add(new Deadline { Id=Guid.NewGuid().ToString(),Title="提交课程作业",Due=Dates.Stamp(DateTime.Today.AddDays(1)),AllDay=true,Notes="示例：检查附件，提交后勾选已完成。" });
                 s.Deadlines.Add(new Deadline { Id=Guid.NewGuid().ToString(),Title="组会汇报",Due=Dates.Stamp(DateTime.Today.AddHours(14.5)),Notes="示例：准备三页进展和下周计划。" });

@@ -28,7 +28,7 @@ public static class ModelTests {
             Check(store.Data.Activities.Count==2,"adjacent intervals accepted");
             Reject(()=>store.Commit(s=>s.Activities.Add(A("reverse",day.AddHours(10),day.AddHours(9)))),"negative duration rejected");
             Reject(()=>store.Commit(s=>s.Activities.Add(A("zero",day.AddHours(9),day.AddHours(9)))),"zero duration rejected");
-            Reject(()=>store.Commit(s=>s.Activities.Add(A("badcat",day.AddHours(9),day.AddHours(10),"其他"))),"unknown category rejected");
+            Reject(()=>store.Commit(s=>s.Activities.Add(A("badcat",day.AddHours(9),day.AddHours(10),"未定义分类"))),"unknown category rejected");
             Reject(()=>store.Commit(s=>s.Activities.Add(A("night",day.AddHours(9),day.AddHours(10)))),"duplicate IDs rejected");
             store.Commit(s=> { s.Deadlines.Add(D("all",day,true)); s.Deadlines.Add(D("timed",day.AddHours(18),false)); });
             var reload=new Store(path);
@@ -47,6 +47,24 @@ public static class ModelTests {
             Check(Directory.GetFiles(dir,"*.damaged-*").Length==1,"corrupted primary preserved separately");
             var leap=A("leap",new DateTime(2028,2,29,23,30,0),new DateTime(2028,3,1,0,30,0));
             Check(Dates.Minutes(leap,new DateTime(2028,2,1),new DateTime(2028,3,1))==30,"leap month boundary clips precisely");
+            Check(Store.Categories.SequenceEqual(new[]{"工作","睡觉","娱乐","生活","科研","学习/上课","其他"}),"three new categories appended while preserving legacy categories");
+            var categories=new Store(Path.Combine(dir,"categories.json"));
+            categories.Commit(s=> {
+                s.Activities.Add(A("research",day.AddHours(6),day.AddHours(6.75),"科研"));
+                s.Activities.Add(A("study",day.AddHours(6.75),day.AddHours(8.25),"学习/上课"));
+                s.Activities.Add(A("other",day.AddHours(8.25),day.AddHours(8.5),"其他"));
+            });
+            var categoryReload=new Store(categories.FilePath); var categoryTotals=categoryReload.Totals(day,day.AddDays(1));
+            Check(categoryTotals["科研"]==45,"research duration counted precisely");
+            Check(categoryTotals["学习/上课"]==90,"study/class duration counted precisely");
+            Check(categoryTotals["其他"]==15,"other duration counted precisely");
+            Check(categoryReload.Data.Activities.Select(a=>a.Category).SequenceEqual(new[]{"科研","学习/上课","其他"}),"new category names survive persistence and reload");
+            Check(categoryTotals.Values.Sum()==150,"grand total includes all new categories once");
+            var legacy=new State(); legacy.Activities.Add(A("legacy-work",day.AddHours(10),day.AddHours(11))); categoryReload.Merge(legacy);
+            Check(categoryReload.Totals(day,day.AddDays(1))["工作"]==60&&categoryReload.Totals(day,day.AddDays(1))["科研"]==45,"legacy backup merges without changing new category records");
+            categoryReload.Commit(s=>s.Activities.Add(A("overnight-research",day.AddDays(3).AddHours(23.5),day.AddDays(4).AddHours(.5),"科研")));
+            Check(categoryReload.Totals(day.AddDays(3),day.AddDays(4))["科研"]==30&&categoryReload.Totals(day.AddDays(4),day.AddDays(5))["科研"]==30,"research category splits across midnight");
+            Check(recovered.Data.Version==1&&recovered.Totals(day,day.AddDays(7))["睡觉"]==480&&recovered.Totals(day,day.AddDays(7))["学习/上课"]==0,"legacy data remains readable with empty new category totals");
             Console.WriteLine("All "+passed+" checks passed."); return 0;
         } catch(Exception e) { Console.Error.WriteLine(e); return 1; }
         finally { Directory.Delete(dir,true); }

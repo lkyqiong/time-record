@@ -55,7 +55,7 @@ namespace Weeknote {
         public static string Hours(double minutes) { return (minutes/60).ToString("0.##",CultureInfo.InvariantCulture)+" h"; }
     }
     public class Store {
-        public static readonly string[] Categories={"工作","睡觉","娱乐","生活"};
+        public static readonly string[] Categories={"工作","睡觉","娱乐","生活","科研","学习/上课","其他"};
         public State Data { get; private set; }
         public string FilePath { get; private set; }
         public bool Recovered { get; private set; }
