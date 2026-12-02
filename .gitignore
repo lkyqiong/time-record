@@ -1,0 +1,24 @@
+# Local builds and downloadable release archives
+/release/
+/build-check/
+/dist/
+/*.zip
+/tests/*.exe
+
+# Runtime records, test data, and automatic backups
+/tests/*-data/
+**/preview-data/
+data.json
+data.json.*
+*.bak
+*.tmp
+
+# IDE and operating-system files
+.vs/
+.vscode/
+bin/
+obj/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
